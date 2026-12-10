@@ -1,6 +1,30 @@
+import re
 from datetime import datetime
 
+import pandas as pd
 
+
+def carregar_categorias(caminho: str) -> dict[str, str]:
+    df = pd.read_excel(caminho, dtype=str)
+    categorias = {}
+    for _, linha in df.iterrows():
+        chave = re.sub(r"\D", "", linha["documento"])
+        categorias[chave] = linha["categoria"]
+    return categorias
+
+
+def decidir_status(valor, cnpj, categoria, limite_alcada, limite_marketing) -> str:
+    if valor is None or valor <= 0:
+        return "ERRO_CRITICO"
+    if not validar_cnpj(cnpj):
+        return "REJEITADO_CADASTRO"
+    if valor > limite_alcada:
+        return "AUDITORIA"
+    if categoria == "Marketing" and valor > limite_marketing:
+        return "AUDITORIA"
+    return "APROVADO"
+
+    
 def normalizar_valor(texto: str) -> float | None:
     texto = texto.strip()
     texto = texto.replace("R$", "").strip()
