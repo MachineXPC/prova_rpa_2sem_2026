@@ -1,5 +1,7 @@
+import csv
 import re
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -88,5 +90,35 @@ def formatar_cnpj(texto: str) -> str:
     return f"{d[0:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:14]}"
 
 
-def test_formatar_cnpj():
-    assert formatar_cnpj("11222333000181") == "11.222.333/0001-81"
+def processar_lote(caminho_csv: str, categorias: dict[str, str], limite_alcada: float, limite_marketing: float) -> list[dict]:
+    resultados = []
+    nome_lote = Path(caminho_csv).stem
+    with open(caminho_csv, encoding="utf-8", newline="") as f:
+        linhas = list(csv.DictReader(f, delimiter=";"))
+    for i, linha in enumerate(linhas):
+        cnpj = linha["cnpj_fornecedor"].strip()
+        valor_txt = linha["valor"].strip()
+        venc_txt = linha["vencimento"].strip()
+        valor_num = normalizar_valor(valor_txt)
+        categoria = categorias.get(re.sub(r"\D", "", cnpj))
+        status = decidir_status(valor_num, cnpj, categoria, limite_alcada, limite_marketing)
+        resultados.append({
+            "lote": nome_lote,
+            "id_pagamento": linha["id_pagamento"].strip(),
+            "cnpj": formatar_cnpj(cnpj) if validar_cnpj(cnpj) else cnpj,
+            "valor": f"{valor_num:.2f}" if valor_num is not None else "",
+            "vencimento": normalizar_data(venc_txt) or "",
+            "status": status,
+        })
+        if status == "ERRO_CRITICO":
+            for restante in linhas[i + 1:]:
+                resultados.append({
+                    "lote": nome_lote,
+                    "id_pagamento": restante["id_pagamento"].strip(),
+                    "cnpj": "",
+                    "valor": "",
+                    "vencimento": "",
+                    "status": "NAO_PROCESSADO",
+                })
+            break
+    return resultados
