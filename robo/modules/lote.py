@@ -1,9 +1,13 @@
 import csv
+import logging
 import re
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+
+
+log = logging.getLogger(__name__)
 
 
 def carregar_categorias(caminho: str) -> dict[str, str]:
@@ -26,7 +30,7 @@ def decidir_status(valor, cnpj, categoria, limite_alcada, limite_marketing) -> s
         return "AUDITORIA"
     return "APROVADO"
 
-    
+
 def normalizar_valor(texto: str) -> float | None:
     texto = texto.strip()
     texto = texto.replace("R$", "").strip()
@@ -93,8 +97,14 @@ def formatar_cnpj(texto: str) -> str:
 def processar_lote(caminho_csv: str, categorias: dict[str, str], limite_alcada: float, limite_marketing: float) -> list[dict]:
     resultados = []
     nome_lote = Path(caminho_csv).stem
-    with open(caminho_csv, encoding="utf-8", newline="") as f:
-        linhas = list(csv.DictReader(f, delimiter=";"))
+    try:
+        with open(caminho_csv, encoding="utf-8", newline="") as f:
+            linhas = list(csv.DictReader(f, delimiter=";"))
+    except (FileNotFoundError, OSError):
+        log.error("Nao foi possivel ler %s", caminho_csv)
+        return resultados
+    finally:
+        log.info("Fim da tentativa de leitura de %s", caminho_csv)
     for i, linha in enumerate(linhas):
         cnpj = linha["cnpj_fornecedor"].strip()
         valor_txt = linha["valor"].strip()
@@ -110,7 +120,13 @@ def processar_lote(caminho_csv: str, categorias: dict[str, str], limite_alcada: 
             "vencimento": normalizar_data(venc_txt) or "",
             "status": status,
         })
+        id_pagamento = linha["id_pagamento"].strip()
+        if status in ("AUDITORIA", "REJEITADO_CADASTRO"):
+            log.warning("%s %s -> %s", nome_lote, id_pagamento, status)
+        else:
+            log.info("%s %s -> %s", nome_lote, id_pagamento, status)
         if status == "ERRO_CRITICO":
+            log.error("%s interrompido em %s", nome_lote, id_pagamento)
             for restante in linhas[i + 1:]:
                 resultados.append({
                     "lote": nome_lote,
@@ -122,6 +138,7 @@ def processar_lote(caminho_csv: str, categorias: dict[str, str], limite_alcada: 
                 })
             break
     return resultados
+
 
 def salvar_resultado(resultados: list[dict], caminho: str) -> None:
     Path(caminho).parent.mkdir(parents=True, exist_ok=True)

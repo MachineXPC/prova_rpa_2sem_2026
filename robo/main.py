@@ -2,6 +2,7 @@ import sys
 
 from config import settings
 from modules import lote
+from modules.logger import configurar_logger
 
 
 def mostrar_config() -> None:
@@ -17,6 +18,8 @@ def main() -> None:
     if len(sys.argv) < 2:
         print("Uso: python main.py <comando>")
         return
+
+    configurar_logger(settings.SAIDA_DIR + "/logs")
 
     comando = sys.argv[1]
 
