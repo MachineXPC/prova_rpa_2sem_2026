@@ -14,28 +14,52 @@ def mostrar_config() -> None:
                 print(f"{nome} = {valor!r} ({type(valor).__name__})")
 
 
-def main() -> None:
-    if len(sys.argv) < 2:
-        print("Uso: python main.py <comando>")
-        return
+def executar_lote() -> None:
+    resultados = lote.executar_lote(
+        settings.PASTA_LOTES,
+        settings.ARQUIVO_FORNECEDORES,
+        settings.SAIDA_DIR + "/lote_resultado.csv",
+        settings.LIMITE_ALCADA,
+        settings.LIMITE_MARKETING,
+    )
+    print(f"{len(resultados)} pagamentos processados")
 
+
+COMANDOS = {
+    "config": mostrar_config,
+    "lote": executar_lote,
+}
+
+
+def menu() -> None:
+    while True:
+        print("0 - Sair")
+        for numero, nome in enumerate(COMANDOS, start=1):
+            print(f"{numero} - {nome}")
+        escolha = input("Opcao: ").strip()
+        nomes = list(COMANDOS)
+        if escolha == "0":
+            return
+        elif escolha.isdigit() and 1 <= int(escolha) <= len(nomes):
+            COMANDOS[nomes[int(escolha) - 1]]()
+        else:
+            print("Opcao invalida")
+
+
+def main() -> None:
     configurar_logger(settings.SAIDA_DIR + "/logs")
+
+    if len(sys.argv) < 2:
+        menu()
+        return
 
     comando = sys.argv[1]
 
-    if comando == "config":
-        mostrar_config()
-    elif comando == "lote":
-        resultados = lote.executar_lote(
-            settings.PASTA_LOTES,
-            settings.ARQUIVO_FORNECEDORES,
-            settings.SAIDA_DIR + "/lote_resultado.csv",
-            settings.LIMITE_ALCADA,
-            settings.LIMITE_MARKETING,
-        )
-        print(f"{len(resultados)} pagamentos processados")
+    if comando in COMANDOS:
+        COMANDOS[comando]()
     else:
-        print("Comando desconhecido")
+        print(f"Comando desconhecido: {comando}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
