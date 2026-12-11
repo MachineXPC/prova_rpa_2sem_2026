@@ -81,3 +81,12 @@ def validar_cnpj(texto: str) -> bool:
     dv2 = _calcula_digito(base + str(dv1), pesos2)
 
     return digitos[12:] == f"{dv1}{dv2}"
+
+
+def formatar_cnpj(texto: str) -> str:
+    d = re.sub(r"\D", "", texto)
+    return f"{d[0:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:14]}"
+
+
+def test_formatar_cnpj():
+    assert formatar_cnpj("11222333000181") == "11.222.333/0001-81"
