@@ -23,3 +23,6 @@ EMAIL_DESTINATARIO = str(os.getenv("EMAIL_DESTINATARIO", "gestor@contafacil.loca
 PASTA_LOTES = str(os.getenv("PASTA_LOTES", "../dados/lotes"))
 ARQUIVO_FORNECEDORES = str(os.getenv("ARQUIVO_FORNECEDORES", "../dados/fornecedores.xlsx"))
 SAIDA_DIR = str(os.getenv("SAIDA_DIR", "saida"))
+CATALOGO_URL = str(os.getenv("CATALOGO_URL", "http://localhost:8000/catalogo/"))
+USER_AGENT = str(os.getenv("USER_AGENT", "ContaFacilBot/1.0"))
+ROBOTS_URL = str(os.getenv("ROBOTS_URL", "http://localhost:8000/robots.txt"))

@@ -1,7 +1,8 @@
+import logging
 import sys
 
 from config import settings
-from modules import lote
+from modules import catalogo, lote
 from modules.logger import configurar_logger
 
 
@@ -25,9 +26,20 @@ def executar_lote() -> None:
     print(f"{len(resultados)} pagamentos processados")
 
 
+def executar_catalogo() -> None:
+    produtos = catalogo.raspar_catalogo(
+        settings.CATALOGO_URL,
+        settings.USER_AGENT,
+        settings.ROBOTS_URL,
+    )
+    catalogo.salvar_catalogo(produtos, settings.SAIDA_DIR + "/catalogo.csv")
+    print(f"{len(produtos)} produtos salvos")
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
+    "catalogo": executar_catalogo,
 }
 
 
@@ -56,7 +68,11 @@ def main() -> None:
     comando = sys.argv[1]
 
     if comando in COMANDOS:
-        COMANDOS[comando]()
+        try:
+            COMANDOS[comando]()
+        except Exception:
+            logging.exception("Falha ao executar %s", comando)
+            sys.exit(1)
     else:
         print(f"Comando desconhecido: {comando}")
         sys.exit(1)
