@@ -122,3 +122,20 @@ def processar_lote(caminho_csv: str, categorias: dict[str, str], limite_alcada: 
                 })
             break
     return resultados
+
+def salvar_resultado(resultados: list[dict], caminho: str) -> None:
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    campos = ["lote", "id_pagamento", "cnpj", "valor", "vencimento", "status"]
+    with open(caminho, "w", encoding="utf-8", newline="") as f:
+        escritor = csv.DictWriter(f, fieldnames=campos)
+        escritor.writeheader()
+        escritor.writerows(resultados)
+
+
+def executar_lote(pasta_lotes: str, caminho_fornecedores: str, saida: str, limite_alcada: float, limite_marketing: float) -> list[dict]:
+    categorias = carregar_categorias(caminho_fornecedores)
+    todos = []
+    for arquivo in sorted(Path(pasta_lotes).glob("lote_*.csv")):
+        todos.extend(processar_lote(str(arquivo), categorias, limite_alcada, limite_marketing))
+    salvar_resultado(todos, saida)
+    return todos

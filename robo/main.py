@@ -1,5 +1,8 @@
 import sys
+
 from config import settings
+from modules import lote
+
 
 def mostrar_config() -> None:
     for nome, valor in vars(settings).items():
@@ -19,6 +22,15 @@ def main() -> None:
 
     if comando == "config":
         mostrar_config()
+    elif comando == "lote":
+        resultados = lote.executar_lote(
+            settings.PASTA_LOTES,
+            settings.ARQUIVO_FORNECEDORES,
+            settings.SAIDA_DIR + "/lote_resultado.csv",
+            settings.LIMITE_ALCADA,
+            settings.LIMITE_MARKETING,
+        )
+        print(f"{len(resultados)} pagamentos processados")
     else:
         print("Comando desconhecido")
 
