@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, cotacao, faturas, lote
+from modules import catalogo, cotacao, erp, faturas, lote
 from modules.logger import configurar_logger
 
 
@@ -52,11 +52,27 @@ def executar_faturas() -> None:
     )
 
 
+def executar_erp() -> None:
+    resultados = erp.executar_erp(
+        settings.SAIDA_DIR + "/relatorio_faturas.xlsx",
+        settings.SAIDA_DIR + "/lancamentos_erp.csv",
+        settings.ERP_URL,
+        settings.ERP_TOKEN,
+        settings.TIMEOUT_SEGUNDOS,
+        settings.MAX_RETRIES,
+    )
+    lancados = sum(1 for r in resultados if r["status"] == "LANCADO")
+    ja_lancados = sum(1 for r in resultados if r["status"] == "JA_LANCADO")
+    falhas = sum(1 for r in resultados if r["status"] == "FALHA")
+    print(f"{lancados} lancados, {ja_lancados} ja lancados, {falhas} falharam")
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
     "catalogo": executar_catalogo,
     "faturas": executar_faturas,
+    "erp": executar_erp,
 }
 
 
