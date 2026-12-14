@@ -26,6 +26,7 @@ EMAIL_DESTINATARIO = str(os.getenv("EMAIL_DESTINATARIO", "gestor@contafacil.loca
 PASTA_LOTES = str(os.getenv("PASTA_LOTES", "../dados/lotes"))
 PASTA_LOTES = str(os.getenv("PASTA_LOTES", "../dados/lotes"))
 PASTA_FATURAS = str(os.getenv("PASTA_FATURAS", "../dados/faturas"))
+ESTADO_ARQUIVO = str(os.getenv("ESTADO_ARQUIVO") or "estado/estado.json")
 ARQUIVO_FORNECEDORES = str(os.getenv("ARQUIVO_FORNECEDORES", "../dados/fornecedores.xlsx"))
 SAIDA_DIR = str(os.getenv("SAIDA_DIR", "saida"))
 CATALOGO_URL = str(os.getenv("CATALOGO_URL", "http://localhost:8000/catalogo/"))

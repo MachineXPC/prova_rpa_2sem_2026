@@ -60,6 +60,7 @@ def executar_erp() -> None:
         settings.ERP_TOKEN,
         settings.TIMEOUT_SEGUNDOS,
         settings.MAX_RETRIES,
+        settings.ESTADO_ARQUIVO,
     )
     lancados = sum(1 for r in resultados if r["status"] == "LANCADO")
     ja_lancados = sum(1 for r in resultados if r["status"] == "JA_LANCADO")

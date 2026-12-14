@@ -13,6 +13,8 @@ from tenacity import (
     wait_exponential,
 )
 
+from modules import estado as est
+
 log = logging.getLogger(__name__)
 
 
@@ -114,12 +116,25 @@ def enviar_fatura(fatura: dict, url: str, token: str, timeout: float,
 
 
 # 4.4 - Fila com workers
-def _worker(fila: queue.Queue, resultados: list, trava: threading.Lock, **envio) -> None:
+def _registrar_estado(estado: dict | None, caminho_estado: str | None, resultado: dict) -> None:
+    """Chamar sempre com a trava segurada. So LANCADO e JA_LANCADO entram no estado."""
+    if estado is None or resultado["status"] not in ("LANCADO", "JA_LANCADO"):
+        return
+    est.marcar_concluido(estado, "erp", resultado["numero"],
+                         {"status": resultado["status"], "id_erp": resultado["id_erp"]})
+    if caminho_estado:
+        est.salvar(estado, caminho_estado)  # a cada item: interrupcao nao perde o que ja foi feito
+
+
+def _worker(fila: queue.Queue, resultados: list, trava: threading.Lock, parar: threading.Event,
+            estado: dict | None, caminho_estado: str | None, **envio) -> None:
     while True:
         item = fila.get()
         try:
             if item is None:  # sinal de encerramento
                 return
+            if parar.is_set():  # interrompido: descarta o que sobrou na fila
+                continue
             indice, fatura = item
             try:
                 resultado = enviar_fatura(fatura, **envio)
@@ -130,33 +145,57 @@ def _worker(fila: queue.Queue, resultados: list, trava: threading.Lock, **envio)
                              "id_erp": "", "tentativas": 0}
             with trava:
                 resultados[indice] = resultado
+                _registrar_estado(estado, caminho_estado, resultado)
         finally:
             fila.task_done()
 
 
 def processar_fila(faturas: list[dict], url: str, token: str, timeout: float,
-                   max_tentativas: int, num_workers: int = 3, espera: float = 0.5) -> list[dict]:
-    fila: queue.Queue = queue.Queue()
+                   max_tentativas: int, num_workers: int = 3, espera: float = 0.5,
+                   estado: dict | None = None, caminho_estado: str | None = None) -> list[dict]:
     resultados: list = [None] * len(faturas)  # cada fatura grava na sua posicao: ordem preservada
+
+    # Idempotencia: o que o estado ja marca como lancado nem entra na fila.
+    pendentes = []
+    for indice, fatura in enumerate(faturas):
+        anterior = est.consultar(estado, "erp", fatura["numero"]) if estado is not None else None
+        if anterior:
+            resultados[indice] = {"numero": fatura["numero"], "status": "JA_LANCADO",
+                                  "id_erp": anterior.get("id_erp", ""), "tentativas": 0}
+        else:
+            pendentes.append((indice, fatura))
+    if not pendentes:
+        return resultados
+
+    fila: queue.Queue = queue.Queue()
     trava = threading.Lock()
+    parar = threading.Event()
     envio = dict(url=url, token=token, timeout=timeout,
                  max_tentativas=max_tentativas, espera=espera)
 
     workers = [
-        threading.Thread(target=_worker, args=(fila, resultados, trava), kwargs=envio)
+        threading.Thread(target=_worker, args=(fila, resultados, trava, parar, estado, caminho_estado),
+                         kwargs=envio)
         for _ in range(num_workers)
     ]
     for w in workers:
         w.start()
 
-    for item in enumerate(faturas):  # produtor
-        fila.put(item)
-    for _ in workers:
-        fila.put(None)  # um sinal de encerramento por worker
-
-    fila.join()
-    for w in workers:
-        w.join()
+    try:
+        for item in pendentes:  # produtor
+            fila.put(item)
+        for _ in workers:
+            fila.put(None)  # um sinal de encerramento por worker
+        fila.join()
+    except KeyboardInterrupt:
+        parar.set()
+        log.warning("Interrompido pelo usuario: aguardando os envios em andamento terminarem")
+        for _ in workers:
+            fila.put(None)  # garante que nenhum worker fique esperando (sobras sao inofensivas)
+        raise
+    finally:
+        for w in workers:
+            w.join()
     return resultados
 
 
@@ -171,8 +210,11 @@ def salvar_lancamentos(resultados: list[dict], caminho: str) -> None:
 
 
 def executar_erp(caminho_relatorio: str, caminho_saida: str, url: str, token: str,
-                 timeout: float, max_tentativas: int, num_workers: int = 3) -> list[dict]:
+                 timeout: float, max_tentativas: int, caminho_estado: str | None = None,
+                 num_workers: int = 3) -> list[dict]:
     faturas = ler_faturas(caminho_relatorio)
-    resultados = processar_fila(faturas, url, token, timeout, max_tentativas, num_workers)
+    estado = est.carregar(caminho_estado) if caminho_estado else None
+    resultados = processar_fila(faturas, url, token, timeout, max_tentativas, num_workers,
+                                estado=estado, caminho_estado=caminho_estado)
     salvar_lancamentos(resultados, caminho_saida)
     return resultados
