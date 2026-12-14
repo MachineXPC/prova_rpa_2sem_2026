@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, lote
+from modules import catalogo, faturas, lote
 from modules.logger import configurar_logger
 
 
@@ -36,10 +36,25 @@ def executar_catalogo() -> None:
     print(f"{len(produtos)} produtos salvos")
 
 
+def executar_faturas() -> None:
+    resultado = faturas.analisar_faturas(
+        settings.PASTA_FATURAS,
+        settings.ARQUIVO_FORNECEDORES,
+        settings.LIMITE_ALCADA,
+    )
+    faturas.gerar_relatorio(resultado, settings.SAIDA_DIR + "/relatorio_faturas.xlsx")
+    print(
+        f"{len(resultado['faturas'])} faturas lidas, "
+        f"{len(resultado['pendencias'])} pendencias, "
+        f"{len(resultado['anomalias'])} anomalias"
+    )
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
     "catalogo": executar_catalogo,
+    "faturas": executar_faturas,
 }
 
 
