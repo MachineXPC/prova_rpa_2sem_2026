@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, cotacao, erp, faturas, lote
+from modules import catalogo, cotacao, email_resumo, erp, faturas, lote
 from modules.logger import configurar_logger
 
 
@@ -67,12 +67,33 @@ def executar_erp() -> None:
     print(f"{lancados} lancados, {ja_lancados} ja lancados, {falhas} falharam")
 
 
+def executar_email() -> None:
+    enviado = email_resumo.executar_email(
+        settings.SAIDA_DIR,
+        settings.SMTP_HOST,
+        settings.SMTP_PORTA,
+        settings.SMTP_TLS,
+        settings.SMTP_USUARIO,
+        settings.SMTP_SENHA,
+        settings.EMAIL_REMETENTE,
+        settings.EMAIL_DESTINATARIO,
+        settings.TIMEOUT_SEGUNDOS,
+    )
+    if enviado:
+        print(f"E-mail enviado para {email_resumo.mascarar_email(settings.EMAIL_DESTINATARIO)}")
+    else:
+        print("E-mail nao enviado (veja o log)")
+        # O main() captura a excecao, registra no log e sai com codigo 1.
+        raise RuntimeError("Falha ao enviar o e-mail de resumo")
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
     "catalogo": executar_catalogo,
     "faturas": executar_faturas,
     "erp": executar_erp,
+    "email": executar_email,
 }
 
 
