@@ -72,7 +72,7 @@ def test_ja_aprovada_nao_aprova_de_novo_e_mantem_centro_e_protocolo(sem_navegado
     e = {"portal": {"FT-1": {"status": "APROVADA", "centro_custo": "CC-300", "protocolo": "PRT-ANTIGO"}}}
     r = _processar(_fatura("FT-1", categoria="Tecnologia"), e, tmp_path / "estado.json")
     assert r == {"numero": "FT-1", "centro_custo": "CC-300", "protocolo": "PRT-ANTIGO",
-                 "status": "JA_APROVADA"}
+                 "status": "APROVADA"}
     assert sem_navegador == []
 
 
@@ -120,6 +120,18 @@ def test_executar_portal_sempre_fecha_o_driver(monkeypatch, tmp_path):
     assert fechou == [True]
 
 
+def test_falha_fica_fora_do_csv_de_aprovacoes(monkeypatch, tmp_path, sem_navegador):
+    driver = SimpleNamespace(quit=lambda: None, current_window_handle="aba-1")
+    monkeypatch.setattr(portal, "fazer_login", lambda *a, **k: None)
+    monkeypatch.setattr(portal, "extrair_pendencias", lambda *a, **k: [
+        _fatura("FT-1", "Tecnologia", 100.0), _fatura("FT-2", "Jardinagem", 100.0)])  # categoria sem CC
+    resultados = portal.executar_portal("http://x", "u", "s", RA, LIMITE, str(tmp_path / "saida"),
+                                        str(tmp_path / "e.json"), criar_driver_fn=lambda: driver)
+    assert [r["status"] for r in resultados] == ["APROVADA", "FALHA"]  # o retorno mostra a falha
+    with open(tmp_path / "saida" / "portal_aprovacoes.csv", encoding="utf-8", newline="") as f:
+        assert [l["numero"] for l in csv.DictReader(f)] == ["FT-1"]  # o arquivo nao
+
+
 def test_executar_portal_gera_os_dois_csv(monkeypatch, tmp_path, sem_navegador):
     driver = SimpleNamespace(quit=lambda: None, current_window_handle="aba-1")
     monkeypatch.setattr(portal, "fazer_login", lambda *a, **k: None)
@@ -135,7 +147,7 @@ def test_executar_portal_gera_os_dois_csv(monkeypatch, tmp_path, sem_navegador):
     assert linhas[0]["valor"] == "3200.00"
     with open(tmp_path / "saida" / "portal_aprovacoes.csv", encoding="utf-8", newline="") as f:
         aprov = list(csv.DictReader(f))
-    assert list(aprov[0]) == ["numero", "centro_custo", "protocolo", "status"]
+    assert list(aprov[0]) == ["numero", "centro_custo", "status", "protocolo"]
     assert [a["status"] for a in aprov] == ["APROVADA", "AGUARDANDO_HUMANO"]
 
 
@@ -246,9 +258,13 @@ def test_fluxo_completo_com_falha_no_meio_e_segunda_execucao(navegador, site, tm
         except Exception:  # ja fechado pelo executar_portal
             pass
     status2 = {r["numero"]: r["status"] for r in r2}
-    assert sum(s == "JA_APROVADA" for s in status2.values()) == 9
-    assert status2["FT-5009"] == "APROVADA"
+    assert sum(s == "APROVADA" for s in status2.values()) == 10  # as 9 de antes + FT-5009
     assert len(site.aprovacoes) == 10  # so FT-5009 foi ao portal de novo
     for r in r2:
-        if r["status"] == "JA_APROVADA":
+        if r["numero"] in protocolos_1:
             assert r["protocolo"] == protocolos_1[r["numero"]]  # mantem o protocolo
+    with open(tmp_path / "saida" / "portal_aprovacoes.csv", encoding="utf-8", newline="") as f:
+        csv2 = list(csv.DictReader(f))
+    assert list(csv2[0]) == ["numero", "centro_custo", "status", "protocolo"]
+    assert {l["status"] for l in csv2} == {"APROVADA", "AGUARDANDO_HUMANO"}
+    assert len(csv2) == 13

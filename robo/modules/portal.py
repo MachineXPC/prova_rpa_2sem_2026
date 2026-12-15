@@ -166,14 +166,15 @@ def aprovar_fatura(driver, url: str, fatura: dict, centro_custo: str, ra: str,
     driver.find_element(By.XPATH, "//button[@id='aprovar']").click()
     espera.until(EC.alert_is_present())
     driver.switch_to.alert.accept()
-    link = espera.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "a#link-comprovante")))
-    link.click()
-    
+
     try:
+        # Aprovada: aparece o link do comprovante, e o clique nele abre a nova aba.
+        espera.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "a#link-comprovante"))).click()
         espera.until(EC.number_of_windows_to_be(len(abas_antes) + 1))
     except TimeoutException as erro:
+        # Aprovacao recusada: o link nem aparece e o div#resultado mostra o motivo.
         mensagem = driver.find_element(By.CSS_SELECTOR, "div#resultado").text.strip()
-        raise ErroAprovacao(mensagem or "a aba do comprovante nao abriu") from erro
+        raise ErroAprovacao(mensagem or "o link do comprovante nao apareceu") from erro
 
     nova_aba = (set(driver.window_handles) - abas_antes).pop()
     driver.switch_to.window(nova_aba)
