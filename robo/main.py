@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, cotacao, desktop, email_resumo, erp, faturas, lote, portal
+from modules import catalogo, cotacao, email_resumo, erp, estado, faturas, lote, portal
 from modules.logger import configurar_logger
 
 
@@ -106,6 +106,10 @@ def executar_portal() -> None:
 
 
 def executar_desktop() -> None:
+    # Importado aqui de proposito: pyautogui e pygetwindow so servem a este comando, e o
+    # pygetwindow nem importa no Linux. Assim os outros comandos nao dependem deles.
+    from modules import desktop
+
     caminho_csv = settings.SAIDA_DIR + "/lote_resultado.csv"
     aprovados = desktop.ler_aprovados(caminho_csv)
     lancados = desktop.executar_desktop(caminho_csv, settings.PASTA_EVIDENCIAS)
@@ -117,6 +121,42 @@ def executar_desktop() -> None:
         sys.exit(1)
 
 
+# Etapas do comando tudo, na ordem. O desktop fica de fora e o proprio tudo nao pode
+# estar aqui (chamaria a si mesmo para sempre).
+ETAPAS_TUDO = ["lote", "catalogo", "faturas", "erp", "portal", "email"]
+
+# Etapa que le o arquivo gerado por outra. O erp le o relatorio_faturas.xlsx sem checar a data:
+# se o faturas falhar, ele leria o Excel de uma execucao antiga. Por isso o erp e pulado.
+DEPENDENCIAS_TUDO = {"erp": "faturas"}
+
+
+def executar_tudo() -> None:
+    falhas: list[str] = []
+    ignoradas: list[str] = []
+    for nome in ETAPAS_TUDO:
+        origem = DEPENDENCIAS_TUDO.get(nome)
+        if origem in falhas:
+            logging.warning("Etapa %s ignorada: %s falhou e o arquivo de entrada pode ser antigo",
+                            nome, origem)
+            print(f"--- {nome} --- ignorada ({origem} falhou)")
+            ignoradas.append(nome)
+            continue
+        print(f"--- {nome} ---")
+        try:
+            COMANDOS[nome]()
+        except Exception:
+            logging.exception("Falha na etapa %s", nome)
+            print(f"Etapa {nome} falhou (veja o log)")
+            falhas.append(nome)
+
+    if falhas:
+        print(f"Etapas com falha: {', '.join(falhas)}")
+        if ignoradas:
+            print(f"Etapas ignoradas: {', '.join(ignoradas)}")
+        sys.exit(1)
+    print("Todas as etapas concluídas")
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
@@ -126,6 +166,7 @@ COMANDOS = {
     "email": executar_email,
     "portal": executar_portal,
     "desktop": executar_desktop,
+    "tudo": executar_tudo,
 }
 
 
@@ -147,14 +188,27 @@ def menu() -> None:
 def main() -> None:
     configurar_logger(settings.SAIDA_DIR + "/logs")
 
-    if len(sys.argv) < 2:
+    # A opcao pode vir em qualquer posicao (tudo --limpar-estado ou --limpar-estado tudo)
+    # e nao pode atrapalhar a leitura do comando.
+    limpar_estado = "--limpar-estado" in sys.argv[1:]
+    argumentos = [a for a in sys.argv[1:] if a != "--limpar-estado"]
+
+    # So o tudo aceita a opcao: ignora-la em silencio em outro comando deixaria a pessoa
+    # achando que o estado foi apagado.
+    if limpar_estado and argumentos[:1] != ["tudo"]:
+        print("A opcao --limpar-estado so vale para o tudo: python main.py tudo --limpar-estado")
+        sys.exit(1)
+
+    if not argumentos:
         menu()
         return
 
-    comando = sys.argv[1]
+    comando = argumentos[0]
 
     if comando in COMANDOS:
         try:
+            if limpar_estado:
+                estado.limpar(settings.ESTADO_ARQUIVO)
             COMANDOS[comando]()
         except Exception:
             logging.exception("Falha ao executar %s", comando)
