@@ -180,7 +180,7 @@ def analisar_faturas(pasta: str, caminho_fornecedores: str, limite_alcada: float
 
 
 # 3.6 - Relatorio em Excel
-def formatar_documento(documento) -> str | None:
+def formatar_documento(documento: str | None) -> str | None:
     if not isinstance(documento, str):
         return None
     if len(documento) == 14:

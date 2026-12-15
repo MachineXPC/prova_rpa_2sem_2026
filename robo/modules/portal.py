@@ -1,6 +1,7 @@
 import csv
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from selenium import webdriver
@@ -10,6 +11,7 @@ from selenium.common.exceptions import (
     TimeoutException,
 )
 from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
@@ -54,7 +56,7 @@ def criar_driver(headless: bool = False) -> webdriver.Chrome:
 
 
 # 2 - Login
-def fazer_login(driver, url: str, usuario: str, senha: str, timeout: float = 10) -> None:
+def fazer_login(driver: WebDriver, url: str, usuario: str, senha: str, timeout: float = 10) -> None:
     espera = WebDriverWait(driver, timeout)
     url_login = _url(url, "portal/login.html")
     driver.get(url_login)
@@ -71,7 +73,7 @@ def fazer_login(driver, url: str, usuario: str, senha: str, timeout: float = 10)
 
 
 # 3 - Extrair as faturas pendentes (com paginacao)
-def _pagina_pronta(driver, pagina: int, primeiro_anterior: str | None) -> bool:
+def _pagina_pronta(driver: WebDriver, pagina: int, primeiro_anterior: str | None) -> bool:
     """A tabela carrega por JavaScript: so vale quando indicador, linhas e botao concordam."""
     info = driver.find_element(By.CSS_SELECTOR, "span#info-pagina").text
     m = re.search(r"Pagina (\d+) de (\d+)", info)
@@ -87,7 +89,7 @@ def _pagina_pronta(driver, pagina: int, primeiro_anterior: str | None) -> bool:
     return ultima != proxima_ativa  # na ultima pagina o botao tem que estar desabilitado
 
 
-def _ler_pagina(driver) -> list[dict]:
+def _ler_pagina(driver: WebDriver) -> list[dict]:
     pendencias = []
     for linha in driver.find_elements(By.XPATH, LINHAS_XPATH):
         def celula(classe: str) -> str:
@@ -104,7 +106,7 @@ def _ler_pagina(driver) -> list[dict]:
     return pendencias
 
 
-def extrair_pendencias(driver, url: str, timeout: float = 10) -> list[dict]:
+def extrair_pendencias(driver: WebDriver, url: str, timeout: float = 10) -> list[dict]:
     espera = WebDriverWait(driver, timeout, ignored_exceptions=(StaleElementReferenceException,))
     driver.get(_url(url, "portal/faturas.html"))
 
@@ -126,7 +128,7 @@ def extrair_pendencias(driver, url: str, timeout: float = 10) -> list[dict]:
 
 
 # 4 - Aprovar uma fatura
-def _voltar_para(driver, janela_original: str) -> None:
+def _voltar_para(driver: WebDriver, janela_original: str) -> None:
     """Fecha abas extras, descarta alerta pendente e volta para a aba original."""
     try:
         driver.switch_to.alert.dismiss()
@@ -140,7 +142,7 @@ def _voltar_para(driver, janela_original: str) -> None:
     driver.switch_to.default_content()
 
 
-def aprovar_fatura(driver, url: str, fatura: dict, centro_custo: str, ra: str,
+def aprovar_fatura(driver: WebDriver, url: str, fatura: dict, centro_custo: str, ra: str,
                    timeout: float = 10) -> str:
     """Aprova a fatura no portal e devolve o protocolo."""
     espera = WebDriverWait(driver, timeout)
@@ -200,7 +202,8 @@ def salvar_csv(linhas: list[dict], caminho: Path, campos: list[str]) -> None:
                                            if isinstance(linha.get("valor"), float) else {})})
 
 
-def _processar_fatura(driver, url, fatura, ra, limite_alcada, estado, caminho_estado, timeout) -> dict:
+def _processar_fatura(driver: WebDriver, url: str, fatura: dict, ra: str, limite_alcada: float,
+                      estado: dict, caminho_estado: str, timeout: float) -> dict:
     numero = fatura["numero"]
     resultado = {"numero": numero, "centro_custo": "", "protocolo": "", "status": ""}
 
@@ -241,7 +244,7 @@ def _processar_fatura(driver, url, fatura, ra, limite_alcada, estado, caminho_es
 
 def executar_portal(url: str, usuario: str, senha: str, ra: str, limite_alcada: float,
                     saida_dir: str, caminho_estado: str, timeout: float = 10,
-                    criar_driver_fn=criar_driver) -> list[dict]:
+                    criar_driver_fn: Callable[[], WebDriver] = criar_driver) -> list[dict]:
     estado = est.carregar(caminho_estado)
     saida = Path(saida_dir)
     resultados = []

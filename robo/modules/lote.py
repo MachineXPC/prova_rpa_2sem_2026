@@ -19,7 +19,8 @@ def carregar_categorias(caminho: str) -> dict[str, str]:
     return categorias
 
 
-def decidir_status(valor, cnpj, categoria, limite_alcada, limite_marketing) -> str:
+def decidir_status(valor: float | None, cnpj: str, categoria: str | None,
+                   limite_alcada: float, limite_marketing: float) -> str:
     if valor is None or valor <= 0:
         return "ERRO_CRITICO"
     if not validar_cnpj(cnpj):
