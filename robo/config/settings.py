@@ -1,20 +1,22 @@
 import os
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
-BOT_NAME = str(os.getenv("BOT_NAME", "ContaFacilBot",))
+BOT_NAME = str(os.getenv("BOT_NAME", "ContaFacilBot"))
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))
 TIMEOUT_SEGUNDOS = float(os.getenv("TIMEOUT_SEGUNDOS", "10"))
 MODO_PRODUCAO = os.getenv("MODO_PRODUCAO", "false").lower() in ("true", "1", "sim")
 LIMITE_ALCADA = float(os.getenv("LIMITE_ALCADA", "10000.00"))
 LIMITE_MARKETING = float(os.getenv("LIMITE_MARKETING", "5000.00"))
 
-RA = str(os.getenv("RA", "6326017"))
+# Credenciais: sem valor padrao. Os valores reais ficam no .env (fora do Git).
+RA = str(os.getenv("RA", ""))
 PORTAL_URL = str(os.getenv("PORTAL_URL", "http://localhost:8000"))
-PORTAL_USUARIO = str(os.getenv("PORTAL_USUARIO", "robo.contas"))
-PORTAL_SENHA = str(os.getenv("PORTAL_SENHA", "Rpa@2026"))
-ERP_TOKEN = str(os.getenv("ERP_TOKEN", "tk-contafacil-2026"))
+PORTAL_USUARIO = str(os.getenv("PORTAL_USUARIO", ""))
+PORTAL_SENHA = str(os.getenv("PORTAL_SENHA", ""))
+ERP_TOKEN = str(os.getenv("ERP_TOKEN", ""))
 ERP_URL = str(os.getenv("ERP_URL", "http://localhost:8000/api/erp/lancamentos"))
 SMTP_HOST = str(os.getenv("SMTP_HOST", "localhost"))
 SMTP_PORTA = int(os.getenv("SMTP_PORTA", "1025"))
@@ -23,7 +25,6 @@ SMTP_USUARIO = str(os.getenv("SMTP_USUARIO", ""))
 SMTP_SENHA = str(os.getenv("SMTP_SENHA", ""))
 EMAIL_REMETENTE = str(os.getenv("EMAIL_REMETENTE", "robo@contafacil.local"))
 EMAIL_DESTINATARIO = str(os.getenv("EMAIL_DESTINATARIO", "gestor@contafacil.local"))
-PASTA_LOTES = str(os.getenv("PASTA_LOTES", "../dados/lotes"))
 PASTA_LOTES = str(os.getenv("PASTA_LOTES", "../dados/lotes"))
 PASTA_FATURAS = str(os.getenv("PASTA_FATURAS", "../dados/faturas"))
 ESTADO_ARQUIVO = str(os.getenv("ESTADO_ARQUIVO") or "estado/estado.json")

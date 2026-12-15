@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, cotacao, email_resumo, erp, faturas, lote
+from modules import catalogo, cotacao, email_resumo, erp, faturas, lote, portal
 from modules.logger import configurar_logger
 
 
@@ -88,6 +88,23 @@ def executar_email() -> None:
         raise RuntimeError("Falha ao enviar o e-mail de resumo")
 
 
+def executar_portal() -> None:
+    resultados = portal.executar_portal(
+        settings.PORTAL_URL,
+        settings.PORTAL_USUARIO,
+        settings.PORTAL_SENHA,
+        settings.RA,
+        settings.LIMITE_ALCADA,
+        settings.SAIDA_DIR,
+        settings.ESTADO_ARQUIVO,
+        settings.TIMEOUT_SEGUNDOS,
+    )
+    aprovadas = sum(1 for r in resultados if r["status"] == "APROVADA")
+    aguardando = sum(1 for r in resultados if r["status"] == "AGUARDANDO_HUMANO")
+    falhas = sum(1 for r in resultados if r["status"] == "FALHA")
+    print(f"{aprovadas} aprovadas, {aguardando} aguardando humano, {falhas} falharam")
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
@@ -95,6 +112,7 @@ COMANDOS = {
     "faturas": executar_faturas,
     "erp": executar_erp,
     "email": executar_email,
+    "portal": executar_portal,
 }
 
 
