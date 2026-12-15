@@ -7,3 +7,5 @@ beautifulsoup4==4.15.0
 pypdf==7.4.0
 tenacity==9.2.1
 selenium==4.55.0
+PyAutoGUI==0.9.54
+PyGetWindow==0.0.9

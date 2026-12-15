@@ -2,7 +2,7 @@ import logging
 import sys
 
 from config import settings
-from modules import catalogo, cotacao, email_resumo, erp, faturas, lote, portal
+from modules import catalogo, cotacao, desktop, email_resumo, erp, faturas, lote, portal
 from modules.logger import configurar_logger
 
 
@@ -105,6 +105,18 @@ def executar_portal() -> None:
     print(f"{aprovadas} aprovadas, {aguardando} aguardando humano, {falhas} falharam")
 
 
+def executar_desktop() -> None:
+    caminho_csv = settings.SAIDA_DIR + "/lote_resultado.csv"
+    aprovados = desktop.ler_aprovados(caminho_csv)
+    lancados = desktop.executar_desktop(caminho_csv, settings.PASTA_EVIDENCIAS)
+    print(f"{lancados} registros lançados")
+    # 0 com pagamentos aprovados significa que a janela do ERP nao estava aberta.
+    # 0 sem nenhum aprovado e normal: nao havia o que lancar.
+    if lancados == 0 and aprovados:
+        print("Nenhum registro lancado: abra a janela do ERP e rode de novo (veja o log)")
+        sys.exit(1)
+
+
 COMANDOS = {
     "config": mostrar_config,
     "lote": executar_lote,
@@ -113,6 +125,7 @@ COMANDOS = {
     "erp": executar_erp,
     "email": executar_email,
     "portal": executar_portal,
+    "desktop": executar_desktop,
 }
 
 
