@@ -16,3 +16,4 @@ O que perguntei: como ler o robots.txt e percorrer as páginas
 O que aproveitei: o roteiro com os nomes das funções.
 O que perguntei: o que cada seção do PDD precisa conter
 O que aproveitei: a explicação das seções e a conferência dos nomes dos status contra o código. O texto do PDD foi escrito por mim
+Foi feita a criação do README.md pela mão e feito filtragem e correção de erros de gramatica, informações por IA
